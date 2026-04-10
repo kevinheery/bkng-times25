@@ -1,0 +1,12 @@
+{
+  "name": "bkng-times25",
+  "version": "1.0.0",
+  "description": "BKNG stock tracker showing pre-split prices (x25)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2"
+  }
+}

@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BKNGx25</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #000;
+    color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', sans-serif;
+    min-height: 100vh;
+    padding: 24px;
+    max-width: 600px;
+    margin: 0 auto;
+  }
+
+  .ticker {
+    font-size: 42px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    margin-bottom: 2px;
+  }
+  .company-name {
+    font-size: 16px;
+    color: #888;
+    font-weight: 400;
+    display: inline;
+    margin-left: 16px;
+  }
+  .price-row {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin-top: 8px;
+  }
+  .current-price {
+    font-size: 36px;
+    font-weight: 700;
+  }
+  .price-change {
+    font-size: 22px;
+    font-weight: 600;
+  }
+  .price-change.up { color: #4ADE80; }
+  .price-change.down { color: #EF4444; }
+
+  .exchange-info {
+    font-size: 14px;
+    color: #666;
+    margin-top: 4px;
+  }
+
+  .divider {
+    border: none;
+    border-top: 1px solid #222;
+    margin: 20px 0;
+  }
+
+  /* Time period tabs */
+  .period-tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 20px;
+  }
+  .period-tab {
+    background: none;
+    border: none;
+    color: #666;
+    font-size: 15px;
+    font-weight: 600;
+    padding: 8px 14px;
+    border-radius: 20px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .period-tab:hover { color: #aaa; }
+  .period-tab.active {
+    background: #222;
+    color: #fff;
+  }
+
+  /* Chart */
+  .chart-container {
+    width: 100%;
+    height: 280px;
+    position: relative;
+    margin-bottom: 8px;
+  }
+  .chart-container canvas {
+    width: 100%;
+    height: 100%;
+  }
+  .chart-labels {
+    display: flex;
+    justify-content: space-between;
+    padding: 0 4px;
+    margin-bottom: 20px;
+  }
+  .chart-labels span {
+    font-size: 13px;
+    color: #555;
+    font-weight: 500;
+  }
+  .price-labels {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 8px 0;
+    pointer-events: none;
+  }
+  .price-labels span {
+    font-size: 12px;
+    color: #555;
+    font-weight: 500;
+    text-align: right;
+  }
+
+  /* Previous close line label */
+  .prev-close-label {
+    position: absolute;
+    right: 0;
+    font-size: 11px;
+    color: #555;
+    pointer-events: none;
+    transform: translateY(-50%);
+  }
+
+  /* Volume bar */
+  .volume-bar {
+    width: 100%;
+    height: 30px;
+    margin-bottom: 20px;
+  }
+
+  /* Stats grid */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 0;
+    border-top: 1px solid #222;
+  }
+  .stat-item {
+    display: flex;
+    justify-content: space-between;
+    padding: 14px 12px;
+    border-bottom: 1px solid #222;
+    font-size: 15px;
+  }
+  .stat-label {
+    color: #666;
+    font-weight: 500;
+  }
+  .stat-value {
+    color: #fff;
+    font-weight: 600;
+    text-align: right;
+  }
+
+  /* 3-column stats layout like the screenshot */
+  .stats-table {
+    width: 100%;
+    border-top: 1px solid #222;
+  }
+  .stats-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    border-bottom: 1px solid #222;
+  }
+  .stats-cell {
+    display: flex;
+    justify-content: space-between;
+    padding: 14px 12px;
+    gap: 8px;
+  }
+  .stats-cell:not(:last-child) {
+    border-right: 1px solid #222;
+  }
+
+  .loading {
+    color: #555;
+    text-align: center;
+    padding: 60px 0;
+    font-size: 16px;
+  }
+
+  /* Tooltip */
+  .tooltip {
+    display: none;
+    position: absolute;
+    background: #1a1a1a;
+    border: 1px solid #333;
+    border-radius: 6px;
+    padding: 8px 12px;
+    font-size: 13px;
+    pointer-events: none;
+    z-index: 10;
+  }
+  .tooltip.visible { display: block; }
+  .tooltip-price { font-weight: 700; font-size: 15px; }
+  .tooltip-time { color: #888; margin-top: 2px; }
+
+  .crosshair-line {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: #444;
+    pointer-events: none;
+    display: none;
+  }
+  .crosshair-dot {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    display: none;
+  }
+
+  .note {
+    text-align: center;
+    color: #444;
+    font-size: 12px;
+    margin-top: 20px;
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <span class="ticker">BKNGx25</span>
+    <span class="company-name">Booking Holdings Inc.</span>
+  </div>
+  <div class="price-row">
+    <span class="current-price" id="currentPrice">--</span>
+    <span class="price-change" id="priceChange">--</span>
+  </div>
+  <div class="exchange-info">NASDAQ · USD</div>
+</div>
+
+<hr class="divider">
+
+<div class="period-tabs" id="periodTabs">
+  <button class="period-tab active" data-range="1d" data-interval="2m">1D</button>
+  <button class="period-tab" data-range="5d" data-interval="15m">1W</button>
+  <button class="period-tab" data-range="1mo" data-interval="1d">1M</button>
+  <button class="period-tab" data-range="3mo" data-interval="1d">3M</button>
+  <button class="period-tab" data-range="6mo" data-interval="1wk">6M</button>
+  <button class="period-tab" data-range="ytd" data-interval="1d">YTD</button>
+  <button class="period-tab" data-range="1y" data-interval="1wk">1Y</button>
+  <button class="period-tab" data-range="2y" data-interval="1wk">2Y</button>
+</div>
+
+<div class="chart-container" id="chartContainer">
+  <canvas id="chart"></canvas>
+  <div class="price-labels" id="priceLabels"></div>
+  <div class="crosshair-line" id="crosshairLine"></div>
+  <div class="crosshair-dot" id="crosshairDot"></div>
+  <div class="tooltip" id="tooltip">
+    <div class="tooltip-price" id="tooltipPrice"></div>
+    <div class="tooltip-time" id="tooltipTime"></div>
+  </div>
+</div>
+
+<div class="chart-labels" id="chartLabels"></div>
+
+<div class="volume-bar">
+  <canvas id="volumeChart" height="30"></canvas>
+</div>
+
+<div class="stats-table" id="statsTable">
+  <div class="stats-row">
+    <div class="stats-cell"><span class="stat-label">Open</span><span class="stat-value" id="statOpen">--</span></div>
+    <div class="stats-cell"><span class="stat-label">Vol</span><span class="stat-value" id="statVol">--</span></div>
+    <div class="stats-cell"><span class="stat-label">52W H</span><span class="stat-value" id="stat52H">--</span></div>
+  </div>
+  <div class="stats-row">
+    <div class="stats-cell"><span class="stat-label">High</span><span class="stat-value" id="statHigh">--</span></div>
+    <div class="stats-cell"><span class="stat-label">P/E</span><span class="stat-value" id="statPE">--</span></div>
+    <div class="stats-cell"><span class="stat-label">52W L</span><span class="stat-value" id="stat52L">--</span></div>
+  </div>
+  <div class="stats-row">
+    <div class="stats-cell"><span class="stat-label">Low</span><span class="stat-value" id="statLow">--</span></div>
+    <div class="stats-cell"><span class="stat-label">Mkt Cap</span><span class="stat-value" id="statMktCap">--</span></div>
+    <div class="stats-cell"><span class="stat-label">Avg Vol</span><span class="stat-value" id="statAvgVol">--</span></div>
+  </div>
+</div>
+
+<div class="note">Prices shown at pre-split (x25) values</div>
+
+<script>
+const MULTIPLIER = 25;
+const GREEN = '#4ADE80';
+const RED = '#EF4444';
+
+let chartData = null;
+let activeRange = '1d';
+let refreshTimer = null;
+
+// Format numbers
+function fmtPrice(n) {
+  if (n == null) return '--';
+  return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function fmtCompact(n) {
+  if (n == null) return '--';
+  if (n >= 1e12) return (n / 1e12).toFixed(1) + 'T';
+  if (n >= 1e9) return (n / 1e9).toFixed(1) + 'B';
+  if (n >= 1e6) return (n / 1e6).toFixed(3) + 'M';
+  if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
+  return n.toFixed(1);
+}
+
+function fmtVolume(n) {
+  if (n == null) return '--';
+  if (n >= 1e9) return (n / 1e9).toFixed(3) + 'B';
+  if (n >= 1e6) return (n / 1e6).toFixed(3) + 'M';
+  if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
+  return n.toString();
+}
+
+// Fetch chart data
+async function fetchChart(range, interval) {
+  const res = await fetch(`/api/chart?range=${range}&interval=${interval}`);
+  const data = await res.json();
+  return data.chart.result[0];
+}
+
+// Fetch extra stats (P/E, Mkt Cap, Avg Volume)
+async function fetchStats() {
+  const res = await fetch('/api/stats');
+  return await res.json();
+}
+
+// Draw the main chart
+function drawChart(result) {
+  const canvas = document.getElementById('chart');
+  const container = document.getElementById('chartContainer');
+  const dpr = window.devicePixelRatio || 1;
+
+  canvas.width = container.clientWidth * dpr;
+  canvas.height = container.clientHeight * dpr;
+  canvas.style.width = container.clientWidth + 'px';
+  canvas.style.height = container.clientHeight + 'px';
+
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  const w = container.clientWidth;
+  const h = container.clientHeight;
+  const padRight = 60;
+  const padTop = 10;
+  const padBottom = 10;
+  const chartW = w - padRight;
+  const chartH = h - padTop - padBottom;
+
+  ctx.clearRect(0, 0, w, h);
+
+  const timestamps = result.timestamp;
+  const closes = result.indicators.quote[0].close;
+
+  // Build valid data points (x25)
+  const points = [];
+  for (let i = 0; i < timestamps.length; i++) {
+    if (closes[i] != null) {
+      points.push({ t: timestamps[i], v: closes[i] * MULTIPLIER });
+    }
+  }
+
+  if (points.length === 0) return;
+
+  const previousClose = (result.meta.chartPreviousClose || result.meta.previousClose || points[0].v / MULTIPLIER) * MULTIPLIER;
+  const values = points.map(p => p.v);
+  const allValues = [...values, previousClose];
+  const minVal = Math.min(...allValues);
+  const maxVal = Math.max(...allValues);
+  const range = maxVal - minVal || 1;
+  const padding = range * 0.05;
+  const yMin = minVal - padding;
+  const yMax = maxVal + padding;
+
+  function xPos(i) { return padTop + (i / (points.length - 1)) * chartW; }
+  function yPos(v) { return padTop + (1 - (v - yMin) / (yMax - yMin)) * chartH; }
+
+  const lastPrice = points[points.length - 1].v;
+  const isUp = lastPrice >= previousClose;
+  const color = isUp ? GREEN : RED;
+
+  // Draw previous close dashed line
+  const prevY = yPos(previousClose);
+  ctx.beginPath();
+  ctx.setLineDash([4, 4]);
+  ctx.strokeStyle = '#333';
+  ctx.lineWidth = 1;
+  ctx.moveTo(0, prevY);
+  ctx.lineTo(chartW, prevY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Draw gradient fill
+  const gradient = ctx.createLinearGradient(0, padTop, 0, h - padBottom);
+  const colorBase = isUp ? '74, 222, 128' : '239, 68, 68';
+  gradient.addColorStop(0, `rgba(${colorBase}, 0.3)`);
+  gradient.addColorStop(1, `rgba(${colorBase}, 0.0)`);
+
+  ctx.beginPath();
+  ctx.moveTo(xPos(0), yPos(points[0].v));
+  for (let i = 1; i < points.length; i++) {
+    ctx.lineTo(xPos(i), yPos(points[i].v));
+  }
+  ctx.lineTo(xPos(points.length - 1), h - padBottom);
+  ctx.lineTo(xPos(0), h - padBottom);
+  ctx.closePath();
+  ctx.fillStyle = gradient;
+  ctx.fill();
+
+  // Draw line
+  ctx.beginPath();
+  ctx.moveTo(xPos(0), yPos(points[0].v));
+  for (let i = 1; i < points.length; i++) {
+    ctx.lineTo(xPos(i), yPos(points[i].v));
+  }
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Price labels on right side
+  const labelsEl = document.getElementById('priceLabels');
+  const numLabels = 4;
+  let labelsHTML = '';
+  for (let i = 0; i < numLabels; i++) {
+    const val = yMax - (i / (numLabels - 1)) * (yMax - yMin);
+    labelsHTML += `<span>${fmtPrice(val)}</span>`;
+  }
+  labelsEl.innerHTML = labelsHTML;
+
+  // Store chart info for tooltip
+  chartData = { points, yMin, yMax, chartW, chartH, padTop, padRight, color, previousClose, xPos, yPos };
+}
+
+// Draw volume bars
+function drawVolume(result) {
+  const canvas = document.getElementById('volumeChart');
+  const dpr = window.devicePixelRatio || 1;
+  const parent = canvas.parentElement;
+
+  canvas.width = parent.clientWidth * dpr;
+  canvas.height = 30 * dpr;
+  canvas.style.width = parent.clientWidth + 'px';
+  canvas.style.height = '30px';
+
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  const w = parent.clientWidth;
+  const h = 30;
+  const padRight = 60;
+  const volumes = result.indicators.quote[0].volume;
+
+  const validVols = volumes.filter(v => v != null);
+  if (validVols.length === 0) return;
+
+  const maxVol = Math.max(...validVols);
+  const barW = Math.max(1, (w - padRight) / volumes.length - 0.5);
+
+  ctx.fillStyle = '#222';
+  for (let i = 0; i < volumes.length; i++) {
+    if (volumes[i] == null) continue;
+    const barH = (volumes[i] / maxVol) * h;
+    const x = (i / volumes.length) * (w - padRight);
+    ctx.fillRect(x, h - barH, barW, barH);
+  }
+}
+
+// Time labels for x-axis
+function drawTimeLabels(result) {
+  const container = document.getElementById('chartLabels');
+  const timestamps = result.timestamp;
+  if (!timestamps || timestamps.length === 0) { container.innerHTML = ''; return; }
+
+  const numLabels = 6;
+  let html = '';
+  for (let i = 0; i < numLabels; i++) {
+    const idx = Math.floor((i / (numLabels - 1)) * (timestamps.length - 1));
+    const d = new Date(timestamps[idx] * 1000);
+    let label;
+
+    if (activeRange === '1d') {
+      label = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+    } else if (activeRange === '5d') {
+      label = d.toLocaleDateString('en-US', { weekday: 'short' });
+    } else {
+      label = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    }
+    html += `<span>${label}</span>`;
+  }
+  container.innerHTML = html;
+}
+
+// Update header price
+function updatePrice(result) {
+  const meta = result.meta;
+  const price = meta.regularMarketPrice * MULTIPLIER;
+  const prevClose = (meta.chartPreviousClose || meta.previousClose) * MULTIPLIER;
+  const change = price - prevClose;
+  const pctChange = (change / prevClose) * 100;
+
+  document.getElementById('currentPrice').textContent = fmtPrice(price);
+
+  const changeEl = document.getElementById('priceChange');
+  const sign = change >= 0 ? '+' : '';
+  changeEl.textContent = `${sign}${fmtPrice(change)}  (${sign}${pctChange.toFixed(2)}%)`;
+  changeEl.className = 'price-change ' + (change >= 0 ? 'up' : 'down');
+}
+
+// Update stats from chart meta + stats endpoint
+function updateStatsFromMeta(meta) {
+  // These come from the chart meta and are available on every chart load
+  const dayHigh = (meta.regularMarketDayHigh || 0) * MULTIPLIER;
+  const dayLow = (meta.regularMarketDayLow || 0) * MULTIPLIER;
+  const volume = Math.round((meta.regularMarketVolume || 0) / MULTIPLIER);
+  const w52High = (meta.fiftyTwoWeekHigh || 0) * MULTIPLIER;
+  const w52Low = (meta.fiftyTwoWeekLow || 0) * MULTIPLIER;
+
+  document.getElementById('statHigh').textContent = fmtPrice(dayHigh);
+  document.getElementById('statLow').textContent = fmtPrice(dayLow);
+  document.getElementById('statVol').textContent = fmtVolume(volume);
+  document.getElementById('stat52H').textContent = fmtPrice(w52High);
+  document.getElementById('stat52L').textContent = fmtPrice(w52Low);
+}
+
+function updateOpenFromChart(result) {
+  // Get open price from first valid data point of the day
+  const opens = result.indicators.quote[0].open;
+  for (let i = 0; i < opens.length; i++) {
+    if (opens[i] != null) {
+      document.getElementById('statOpen').textContent = fmtPrice(opens[i] * MULTIPLIER);
+      return;
+    }
+  }
+}
+
+async function updateExtraStats() {
+  try {
+    const stats = await fetchStats();
+    if (stats.pe) {
+      document.getElementById('statPE').textContent = stats.pe.toFixed(2);
+    }
+    if (stats.mktCap) {
+      document.getElementById('statMktCap').textContent = fmtCompact(stats.mktCap);
+    }
+    if (stats.avgVolume) {
+      document.getElementById('statAvgVol').textContent = fmtVolume(Math.round(stats.avgVolume / MULTIPLIER));
+    }
+  } catch (e) {
+    console.error('Failed to load extra stats:', e);
+  }
+}
+
+// Tooltip interactivity
+function setupTooltip() {
+  const container = document.getElementById('chartContainer');
+  const tooltip = document.getElementById('tooltip');
+  const crosshairLine = document.getElementById('crosshairLine');
+  const crosshairDot = document.getElementById('crosshairDot');
+
+  function handleMove(clientX) {
+    if (!chartData) return;
+    const rect = container.getBoundingClientRect();
+    const x = clientX - rect.left;
+
+    if (x < 0 || x > chartData.chartW) {
+      tooltip.classList.remove('visible');
+      crosshairLine.style.display = 'none';
+      crosshairDot.style.display = 'none';
+      return;
+    }
+
+    const idx = Math.round((x / chartData.chartW) * (chartData.points.length - 1));
+    const clamped = Math.max(0, Math.min(chartData.points.length - 1, idx));
+    const point = chartData.points[clamped];
+    const px = chartData.xPos(clamped);
+    const py = chartData.yPos(point.v);
+
+    crosshairLine.style.display = 'block';
+    crosshairLine.style.left = px + 'px';
+
+    crosshairDot.style.display = 'block';
+    crosshairDot.style.left = px + 'px';
+    crosshairDot.style.top = py + 'px';
+    crosshairDot.style.background = chartData.color;
+
+    const d = new Date(point.t * 1000);
+    let timeStr;
+    if (activeRange === '1d' || activeRange === '5d') {
+      timeStr = d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    } else {
+      timeStr = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+
+    document.getElementById('tooltipPrice').textContent = fmtPrice(point.v);
+    document.getElementById('tooltipTime').textContent = timeStr;
+
+    tooltip.classList.add('visible');
+    const tooltipX = px + 16;
+    const tooltipY = py - 40;
+    tooltip.style.left = Math.min(tooltipX, rect.width - 150) + 'px';
+    tooltip.style.top = Math.max(0, tooltipY) + 'px';
+  }
+
+  function handleLeave() {
+    tooltip.classList.remove('visible');
+    crosshairLine.style.display = 'none';
+    crosshairDot.style.display = 'none';
+  }
+
+  container.addEventListener('mousemove', (e) => handleMove(e.clientX));
+  container.addEventListener('mouseleave', handleLeave);
+  container.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    handleMove(e.touches[0].clientX);
+  }, { passive: false });
+  container.addEventListener('touchend', handleLeave);
+}
+
+// Load everything
+async function loadChart(range, interval) {
+  try {
+    const result = await fetchChart(range, interval);
+    updatePrice(result);
+    drawChart(result);
+    drawVolume(result);
+    drawTimeLabels(result);
+    updateStatsFromMeta(result.meta);
+    updateOpenFromChart(result);
+  } catch (e) {
+    console.error('Failed to load chart:', e);
+  }
+}
+
+// Tab click handlers
+document.querySelectorAll('.period-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelector('.period-tab.active').classList.remove('active');
+    tab.classList.add('active');
+    activeRange = tab.dataset.range;
+    loadChart(tab.dataset.range, tab.dataset.interval);
+
+    // Only auto-refresh for 1D
+    clearInterval(refreshTimer);
+    if (activeRange === '1d') {
+      refreshTimer = setInterval(() => loadChart('1d', '2m'), 30000);
+    }
+  });
+});
+
+// Window resize handler
+let resizeTimeout;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimeout);
+  resizeTimeout = setTimeout(() => {
+    const activeTab = document.querySelector('.period-tab.active');
+    loadChart(activeTab.dataset.range, activeTab.dataset.interval);
+  }, 200);
+});
+
+// Init
+async function init() {
+  await Promise.all([
+    loadChart('1d', '2m'),
+    updateExtraStats(),
+  ]);
+  setupTooltip();
+
+  // Auto-refresh every 30s for 1D view
+  refreshTimer = setInterval(() => {
+    if (activeRange === '1d') {
+      loadChart('1d', '2m');
+    }
+  }, 30000);
+}
+
+init();
+</script>
+</body>
+</html>
